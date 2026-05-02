@@ -29,7 +29,7 @@ from superset.views.base import BaseSupersetView
 
 class RowLevelSecurityView(BaseSupersetView):
     route_base = "/rowlevelsecurity"
-    class_permission_name = "RowLevelSecurity"
+    class_permission_name = "Row Level Security"
 
     @expose("/list/")
     @has_access
