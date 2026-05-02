@@ -24,6 +24,15 @@ assists people when migrating to a new version.
 
 ## Next
 
+### Row Level Security permission consolidation
+
+The Row Level Security feature previously exposed two distinct permission view-menus that gated overlapping functionality:
+
+- `can read on RowLevelSecurity` — gated the Row Level Security UI page.
+- `can read on Row Level Security` — gated the Row Level Security REST API.
+
+These are now consolidated into a single `Row Level Security` view-menu shared by both the UI and the REST API. An Alembic migration (`b3f1c2a4d5e7`) automatically grants `can read on Row Level Security` to every role that previously had `can read on RowLevelSecurity` and removes the orphan `RowLevelSecurity` view-menu, so existing access is preserved with no manual intervention required.
+
 ### Granular Export Controls
 
 A new feature flag `GRANULAR_EXPORT_CONTROLS` introduces three fine-grained permissions that replace the legacy `can_csv` permission:
