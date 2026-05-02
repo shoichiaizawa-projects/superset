@@ -24,7 +24,7 @@ from flask_appbuilder.api.schemas import get_list_schema
 from flask_appbuilder.security.decorators import permission_name, protect
 from flask_appbuilder.security.sqla.models import RegisterUser, Role
 from flask_wtf.csrf import generate_csrf
-from marshmallow import EXCLUDE, fields, post_load, Schema, ValidationError
+from marshmallow import EXCLUDE, fields, post_load, RAISE, Schema, ValidationError
 from sqlalchemy import asc, desc
 from sqlalchemy.orm import selectinload
 
@@ -74,9 +74,21 @@ class ResourceSchema(PermissiveSchema):
         return data
 
 
-class RlsRuleSchema(PermissiveSchema):
+class RlsRuleSchema(Schema):
+    """
+    Schema for a row-level security rule passed via guest token.
+
+    Unknown fields are rejected so that a misspelled or wrong-cased scope key
+    (for example ``datasource`` instead of ``dataset``) raises a clear
+    validation error rather than being silently dropped, which would cause the
+    rule to be treated as global and applied to every dataset.
+    """
+
+    class Meta:  # pylint: disable=too-few-public-methods
+        unknown = RAISE
+
     dataset = fields.Integer()
-    clause = fields.String(required=True)  # todo other options?
+    clause = fields.String(required=True)
 
 
 class GuestTokenCreateSchema(PermissiveSchema):

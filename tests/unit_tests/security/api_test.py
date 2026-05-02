@@ -17,8 +17,10 @@
 from typing import Any
 
 import pytest
+from marshmallow import ValidationError
 
 from superset.extensions import csrf
+from superset.security.api import RlsRuleSchema
 
 
 @pytest.mark.parametrize(
@@ -60,3 +62,52 @@ def test_csrf_exempt_blueprints_with_api_key(app: Any, app_context: None) -> Non
     config is enabled.
     """
     assert "ApiKeyApi" in {blueprint.name for blueprint in csrf._exempt_blueprints}
+
+
+def test_rls_rule_schema_accepts_dataset_scoped_rule() -> None:
+    """A rule with a valid integer ``dataset`` and ``clause`` is accepted."""
+    schema = RlsRuleSchema()
+    result = schema.load({"dataset": 41, "clause": "tenant_id = 1"})
+    assert result == {"dataset": 41, "clause": "tenant_id = 1"}
+
+
+def test_rls_rule_schema_accepts_global_rule() -> None:
+    """A rule without a ``dataset`` (i.e. a global rule) is accepted."""
+    schema = RlsRuleSchema()
+    result = schema.load({"clause": "tenant_id = 1"})
+    assert result == {"clause": "tenant_id = 1"}
+
+
+def test_rls_rule_schema_rejects_datasource_field() -> None:
+    """
+    Passing the legacy ``datasource`` shape (e.g. ``{"id": 41, "type": "table"}``)
+    used to be silently dropped, causing the rule to be treated as global. The
+    schema now rejects unknown fields with a clear validation error.
+    """
+    schema = RlsRuleSchema()
+    with pytest.raises(ValidationError) as exc_info:
+        schema.load(
+            {
+                "datasource": {"id": 41, "type": "table"},
+                "clause": "tenant_id = 1",
+            }
+        )
+    assert "datasource" in exc_info.value.messages
+
+
+def test_rls_rule_schema_rejects_unknown_fields() -> None:
+    """Any unknown field on an RLS rule raises a ValidationError."""
+    schema = RlsRuleSchema()
+    with pytest.raises(ValidationError) as exc_info:
+        schema.load(
+            {"dataset": 41, "clause": "tenant_id = 1", "extra": "nope"}
+        )
+    assert "extra" in exc_info.value.messages
+
+
+def test_rls_rule_schema_requires_clause() -> None:
+    """The ``clause`` field is still required."""
+    schema = RlsRuleSchema()
+    with pytest.raises(ValidationError) as exc_info:
+        schema.load({"dataset": 41})
+    assert "clause" in exc_info.value.messages
